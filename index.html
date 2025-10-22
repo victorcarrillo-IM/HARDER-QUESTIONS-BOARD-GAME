@@ -1,0 +1,291 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>4 Steps Questions - Grammar Deck</title>
+    <!-- Load Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Load Inter Font -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --color-primary: #6366f1; /* Indigo 500 */
+        }
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f3f4f6;
+        }
+        /* New purple/fuchsia gradient */
+        .card-header-bg {
+            background-image: linear-gradient(to right, #a78bfa, var(--color-primary), #c026d3); /* Violet 400, Indigo 500, Fuchsia 600 */
+        }
+        /* Style for the stacked deck visual */
+        #deckStack {
+            width: 300px;
+            height: 400px;
+            cursor: pointer;
+            position: relative;
+            background-color: #fff;
+            box-shadow: 0 10px 20px rgba(0, 0, 0, 0.2);
+            transition: transform 0.1s;
+        }
+        #deckStack:hover {
+            transform: translateY(-5px);
+        }
+        /* Creating a stacked effect with pseudo-elements - Lavender/Purple theme */
+        #deckStack::before,
+        #deckStack::after {
+            content: '';
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            border-radius: 12px;
+            background-color: #ede9fe; /* Light Violet/Lavender */
+            box-shadow: 0 4px 8px rgba(0, 0, 0, 0.1);
+            z-index: -1;
+            transition: all 0.2s;
+        }
+        #deckStack::before {
+            top: 5px;
+            left: 5px;
+            transform: rotate(-1deg);
+        }
+        #deckStack::after {
+            top: 10px;
+            left: -5px;
+            transform: rotate(2deg);
+        }
+    </style>
+</head>
+<body class="min-h-screen p-4 sm:p-8">
+
+    <!-- Top Header -->
+    <header class="text-center mb-8">
+        <h1 class="text-4xl sm:text-5xl font-extrabold text-gray-800">
+            <span class="text-transparent bg-clip-text card-header-bg">
+                4 Steps Questions
+            </span>
+        </h1>
+    </header>
+
+    <main class="max-w-xl mx-auto flex flex-col items-center">
+        
+        <!-- Interactive Card Deck -->
+        <div id="deckContainer" class="flex flex-col items-center mt-8">
+            <p class="text-lg font-semibold text-gray-700 mb-4">Click the deck to draw a new card:</p>
+            
+            <div id="deckStack" onclick="drawCard()" class="relative p-6 bg-white rounded-xl flex flex-col justify-center items-center text-center shadow-2xl">
+                <p class="text-6xl mb-4 text-indigo-600">🔮</p>
+                <p class="text-2xl font-bold text-gray-800">Draw Card</p>
+                <p class="text-sm mt-2 text-gray-500">Total Cards Left: <span id="cardCount">30</span></p>
+            </div>
+            
+            <div id="deckStatus" class="mt-8 p-4 bg-indigo-100 text-indigo-800 rounded-lg text-sm font-medium w-full text-center">
+                Ready to start!
+            </div>
+        </div>
+        
+    </main>
+
+    <!-- Question Modal -->
+    <div id="questionModal" class="fixed inset-0 bg-gray-900 bg-opacity-75 z-50 flex items-center justify-center p-4 hidden">
+        <div class="bg-white rounded-xl shadow-2xl w-full max-w-2xl transform transition-all duration-300">
+            <div class="card-header-bg text-white p-4 rounded-t-xl flex justify-between items-center">
+                <div>
+                    <h3 class="text-2xl font-bold">Question Card: <span id="cardTopic"></span></h3>
+                    <span id="cardLevel" class="text-xs italic opacity-80"></span>
+                </div>
+                <div class="text-right text-sm font-mono">
+                    Card <span id="cardId"></span>/30
+                </div>
+            </div>
+            <div class="p-6">
+                <p id="cardQuestion" class="text-xl font-semibold text-gray-800 mb-6"></p>
+
+                <div id="optionsContainer" class="space-y-3 mb-6">
+                    <!-- Options injected here -->
+                </div>
+
+                <div class="mb-4">
+                    <label for="answerInput" class="block text-sm font-medium text-gray-700 mb-2">
+                        Step 2: Type the **complete, correct text** from the options above:
+                    </label>
+                    <input type="text" id="answerInput" class="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-indigo-500 focus:border-indigo-500 text-lg" placeholder="Example: My brother has lived in London for ten years.">
+                </div>
+                
+                <div id="checkFeedback" class="text-sm text-red-600 h-4 mb-3"></div>
+
+                <button id="submitAnswerButton" onclick="checkAnswer()" class="w-full py-3 bg-indigo-600 hover:bg-indigo-700 text-white font-bold rounded-lg transition duration-200">
+                    Submit Answer
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- JavaScript Logic -->
+    <script type="module">
+        
+        let currentCard = null;
+        let usedCardIds = [];
+        let remainingCardIds = Array.from({ length: 30 }, (_, i) => i + 1); // [1, 2, ..., 30]
+
+        // --- DOM Elements ---
+        const deckStack = document.getElementById('deckStack');
+        const cardCountEl = document.getElementById('cardCount');
+        const deckStatusEl = document.getElementById('deckStatus');
+        const questionModal = document.getElementById('questionModal');
+        const answerInput = document.getElementById('answerInput');
+        const checkFeedbackEl = document.getElementById('checkFeedback');
+        
+        // --- Card Deck Data (The 30 questions - A2-B1 Focus) ---
+        const CARD_DECK = [
+            { id: 1, topic: 'PP (Affirmative/For)', question: 'Complete the sentence using the correct form: My brother **(live)** in London **(ten years)**.', options: { A: 'has lived for ten years', B: 'lived since ten years', C: 'lives for ten years', D: 'have lived for ten years' }, correctText: 'My brother has lived in London for ten years.', explanation: "We use the **Present Perfect tense** (*has lived*) to describe an action that started in the past and continues to the present. **'For'** is used with a duration of time.", level: 'A2-B1' },
+            { id: 2, topic: 'Used To (Negative)', question: 'Choose the correct negative sentence: I **(not / like)** to eat vegetables when I was a child.', options: { A: "I didn't use to like to eat vegetables.", B: 'I used not to like to eat vegetables.', C: "I didn't used to like to eat vegetables.", D: 'I am not used to like to eat vegetables.' }, correctText: "I didn't use to like to eat vegetables.", explanation: "The correct negative structure for 'used to' is **'didn't use to' + base form** of the verb (*like*). Option C (*didn't used to*) is grammatically incorrect.", level: 'A2-B1' },
+            { id: 3, topic: 'PP (Question/Since)', question: 'Complete the question: **(you / know)** your best friend **(high school)**?', options: { A: 'Did you know your best friend since high school?', B: 'Have you knew your best friend since high school?', C: 'Have you known your best friend since high school?', D: 'Do you know your best friend since high school?' }, correctText: 'Have you known your best friend since high school?', explanation: "Use **'Have' + Past Participle** (*known*) for the Present Perfect question. **'Since'** is used with a specific starting point in time.", level: 'A2-B1' },
+            { id: 4, topic: 'Used To (Affirmative)', question: 'Complete the sentence: Before she had a car, she **(walk)** to work every day.', options: { A: 'she used to walked to work', B: 'she used to walk to work', C: 'she use to walk to work', D: 'she was used to walking to work' }, correctText: 'Before she had a car, she used to walk to work every day.', explanation: "**'Used to' + base form** (*walk*) is the structure used to describe a past habit that is no longer true.", level: 'A2-B1' },
+            { id: 5, topic: 'PP (Negative/For)', question: 'Complete the sentence: They **(not / finish)** the project **(three days)**.', options: { A: "They haven't finished the project for three days.", B: "They didn't finish the project for three days.", C: "They hasn't finished the project for three days.", D: "They aren't finishing the project for three days." }, correctText: "They haven't finished the project for three days.", explanation: "Use **'haven't' + Past Participle** (*finished*) for the Present Perfect negative (plural subject). **'For'** indicates the duration.", level: 'A2-B1' },
+            { id: 6, topic: 'Used To (Affirmative)', question: 'Complete the sentence: My parents **(go)** to the same restaurant every Saturday.', options: { A: 'My parents used to went to the same restaurant.', B: 'My parents used to go to the same restaurant.', C: 'My parents use to go to the same restaurant.', D: 'My parents were used to going to the same restaurant.' }, correctText: 'My parents used to go to the same restaurant every Saturday.', explanation: "**'Used to' + base form** (*go*) is the correct structure for a repeated action in the past.", level: 'A2-B1' },
+            { id: 7, topic: 'PP (Question/For)', question: 'Complete the question: **(How long / they / be)** married **(twenty years)**?', options: { A: 'How long did they marry for twenty years?', B: 'How long have they been married for twenty years?', C: 'How long are they married for twenty years?', D: 'How long they have been married for twenty years?' }, correctText: 'How long have they been married for twenty years?', explanation: "The phrase **'How long'** requires the Present Perfect structure: *have + subject + Past Participle* (*been*).", level: 'A2-B1' },
+            { id: 8, topic: 'PP (Negative/Since)', question: 'Complete the sentence: We **(not / see)** our aunt **(Christmas)**.', options: { A: "We didn't see our aunt since Christmas.", B: "We haven't seen our aunt since Christmas.", C: "We hasn't saw our aunt since Christmas.", D: "We are not seeing our aunt since Christmas." }, correctText: "We haven't seen our aunt since Christmas.", explanation: "This is the negative form of the **Present Perfect**, using **'since'** for a specific starting point in time.", level: 'A2-B1' },
+            { id: 9, topic: 'Used To (Question)', question: 'Complete the question: **(you / play)** any instruments when you were younger?', options: { A: 'Did you used to play any instruments?', B: 'Do you use to play any instruments?', C: 'Did you use to play any instruments?', D: 'Use to you play any instruments?' }, correctText: 'Did you use to play any instruments when you were younger?', explanation: "For a 'used to' question: **'Did + subject + use to'** + base form. The past tense is carried by 'Did'.", level: 'A2-B1' },
+            { id: 10, topic: 'PP (Affirmative/Since)', question: 'Complete the sentence: She **(be)** a teacher **(2010)**.', options: { A: 'She is a teacher since 2010.', B: 'She was a teacher since 2010.', C: 'She has been a teacher since 2010.', D: 'She have been a teacher since 2010.' }, correctText: 'She has been a teacher since 2010.', explanation: "Use **'has'** + Past Participle (*been*) for the third-person singular (She). **'Since'** indicates the start of the state/action.", level: 'A2-B1' },
+            { id: 11, topic: 'Used To (Negative)', question: 'Choose the correct negative sentence: My grandpa **(not / wear)** glasses, but now he does.', options: { A: 'My grandpa used not to wear glasses.', B: "My grandpa didn't use to wear glasses.", C: "My grandpa doesn't used to wear glasses.", D: "My grandpa didn't used to wear glasses." }, correctText: "My grandpa didn't use to wear glasses, but now he does.", explanation: "Correct negative structure: **'didn't use to'** + base form.", level: 'A2-B1' },
+            { id: 12, topic: 'PP (Affirmative/For)', question: 'Complete the sentence: I **(not / talk)** to him **(two weeks)**.', options: { A: "I didn't talk to him for two weeks.", B: "I haven't talked to him for two weeks.", C: "I hasn't talked to him for two weeks.", D: "I haven't talk to him for two weeks." }, correctText: "I haven't talked to him for two weeks.", explanation: "**Present Perfect negative** (*haven't talked*) is necessary to show the action has been incomplete for the duration. **'For'** indicates duration.", level: 'A2-B1' },
+            { id: 13, topic: 'Used To (Affirmative)', question: 'Complete the sentence: When I lived in the countryside, I **(go)** fishing a lot.', options: { A: 'I used to went fishing a lot.', B: 'I use to go fishing a lot.', C: 'I used to go fishing a lot.', D: 'I was used to going fishing a lot.' }, correctText: 'When I lived in the countryside, I used to go fishing a lot.', explanation: "Correct structure for a past habit: **'used to' + base form** (*go*).", level: 'A2-B1' },
+            { id: 14, topic: 'PP (Affirmative/For)', question: 'Complete the sentence: We **(work)** at this company **(five years)**.', options: { A: 'We have worked at this company for five years.', B: 'We has worked at this company for five years.', C: 'We worked at this company since five years.', D: 'We are working at this company for five years.' }, correctText: 'We have worked at this company for five years.', explanation: "Use **'have' + Past Participle** (*worked*) for the Present Perfect (plural subject). **'For'** indicates the duration.", level: 'A2-B1' },
+            { id: 15, topic: 'Used To (Negative)', question: 'Choose the correct negative sentence: She **(not / be)** so quiet; she was very outgoing before.', options: { A: "She didn't used to be so quiet.", B: "She didn't use to be so quiet.", C: "She wasn't used to be so quiet.", D: 'She not use to be so quiet.' }, correctText: "She didn't use to be so quiet; she was very outgoing before.", explanation: "Correct negative: **'didn't use to' + base form** (*be*).", level: 'A2-B1' },
+            { id: 16, topic: 'PP (Question/Since)', question: 'Complete the question: **(your family / live)** in this city **(you were born)**?', options: { A: 'Did your family live in this city since you were born?', B: 'Has your family lived in this city since you were born?', C: 'Have your family lived in this city since you were born?', D: 'Do your family live in this city since you were born?' }, correctText: 'Has your family lived in this city since you were born?', explanation: "'Family' is treated as singular here. Structure: **'Has + subject + Past Participle'**. **'Since'** for a specific start time.", level: 'A2-B1' },
+            { id: 17, topic: 'PP (Affirmative/Since)', question: 'Complete the sentence: The shop **(be / close)** **(last Monday)**.', options: { A: 'The shop has been closed since last Monday.', B: 'The shop have been closed for last Monday.', C: 'The shop was closed since last Monday.', D: 'The shop is closed for last Monday.' }, correctText: 'The shop has been closed since last Monday.', explanation: "**'Since'** is used for a specific point in time (*last Monday*). The **Present Perfect** (*has been closed*) indicates a state that began then and continues now.", level: 'A2-B1' },
+            { id: 18, topic: 'Used To (Question)', question: 'Complete the question: Where **(you / live)** before you moved here?', options: { A: 'Where did you used to live before you moved here?', B: 'Where did you use to live before you moved here?', C: 'Where you use to live before you moved here?', D: 'Where are you used to live before you moved here?' }, correctText: 'Where did you use to live before you moved here?', explanation: "WH-Question structure for 'used to': **'WH-word + did + subject + use to'** + base form.", level: 'A2-B1' },
+            { id: 19, topic: 'PP (Question/For)', question: 'Complete the question: **(How many books / she / read)** **(this month)**?', options: { A: 'How many books did she read this month?', B: 'How many books has she read this month?', C: 'How many books have she read this month?', D: 'How many books is she reading this month?' }, correctText: 'How many books has she read this month?', explanation: "**'This month'** is an unfinished time period, requiring **Present Perfect**. Use **'has'** for 'she'.", level: 'A2-B1' },
+            { id: 20, topic: 'Used To (Affirmative)', question: 'Complete the sentence: Before the internet, people **(write)** letters more often.', options: { A: 'people were used to write letters', B: 'people used to write letters', C: 'people used to wrote letters', D: 'people use to write letters' }, correctText: 'Before the internet, people used to write letters more often.', explanation: "**'Used to' + base form** (*write*) for a past habit or state.", level: 'A2-B1' },
+            { id: 21, topic: 'PP (Affirmative/For)', question: 'Complete the sentence: I **(not / hear)** that song **(ages)**.', options: { A: "I didn't hear that song for ages.", B: "I haven't heard that song for ages.", C: "I hasn't heard that song for ages.", D: "I am not hearing that song for ages." }, correctText: "I haven't heard that song for ages.", explanation: "The **Present Perfect negative** (*haven't heard*) and **'for'** (duration) are needed.", level: 'A2-B1' },
+            { id: 22, topic: 'Used To (Negative)', question: 'Choose the correct negative question: **(your town / not / have)** a cinema?', options: { A: 'Did your town not used to have a cinema?', B: 'Did your town not use to have a cinema?', C: 'Used your town not to have a cinema?', D: 'Was your town not used to have a cinema?' }, correctText: 'Did your town not use to have a cinema?', explanation: "Question form of negative 'used to': **'Did + subject + not + use to'** + base form.", level: 'A2-B1' },
+            { id: 23, topic: 'PP (Affirmative/Since)', question: 'Complete the sentence: He **(work)** from home **(March)**.', options: { A: 'He worked from home since March.', B: 'He has worked from home since March.', C: 'He have worked from home since March.', D: 'He is working from home since March.' }, correctText: 'He has worked from home since March.', explanation: "**Present Perfect** (*has worked*) with **'since'** (specific start time).", level: 'A2-B1' },
+            { id: 24, topic: 'Used To (Affirmative)', question: 'Complete the sentence: When I was a student, I **(study)** in the library every day.', options: { A: 'I used to study in the library', B: 'I use to study in the library', C: 'I used to studied in the library', D: 'I was used to studying in the library' }, correctText: 'When I was a student, I used to study in the library every day.', explanation: "**'Used to' + base form** (*study*) for a habitual past action.", level: 'A2-B1' },
+            { id: 25, topic: 'PP (Question/For)', question: 'Complete the question: **(she / wear)** those glasses **(a year)**?', options: { A: 'Did she wear those glasses for a year?', B: 'Has she wore those glasses for a year?', C: 'Has she worn those glasses for a year?', D: 'Have she worn those glasses for a year?' }, correctText: 'Has she worn those glasses for a year?', explanation: "**Present Perfect question** (*Has she worn*), with **'for'** (duration).", level: 'A2-B1' },
+            { id: 26, topic: 'Used To (Question)', question: 'Complete the question: **(you / play)** board games as a child?', options: { A: 'Did you used to play board games as a child?', B: 'Did you use to play board games as a child?', C: 'Use to you play board games as a child?', D: 'Are you used to play board games as a child?' }, correctText: 'Did you use to play board games as a child?', explanation: "Question form of 'used to': **'Did + subject + use to'** + base form.", level: 'A2-B1' },
+            { id: 27, topic: 'PP (Negative/Since)', question: 'Complete the sentence: The government **(not / change)** the law **(2020)**.', options: { A: "The government hasn't changed the law since 2020.", B: "The government didn't change the law since 2020.", C: "The government haven't changed the law since 2020.", D: "The government isn't changing the law since 2020." }, correctText: "The government hasn't changed the law since 2020.", explanation: "**Present Perfect negative** (*hasn't changed*) with **'since'** (specific start time).", level: 'A2-B1' },
+            { id: 28, topic: 'Used To (Affirmative)', question: 'Complete the sentence: He **(be)** shy, but now he\'s very confident.', options: { A: "He used to be shy, but now he's very confident.", B: "He use to be shy, but now he's very confident.", C: "He was used to being shy, but now he's very confident.", D: "He used to was shy, but now he's very confident." }, correctText: "He used to be shy, but now he's very confident.", explanation: "**'Used to' + base form** (*be*) to describe a past state or characteristic.", level: 'A2-B1' },
+            { id: 29, topic: 'PP (Affirmative/For)', question: 'Complete the sentence: We **(wait)** for the bus **(half an hour)**.', options: { A: 'We waited for the bus for half an hour.', B: 'We have waited for the bus for half an hour.', C: 'We has waited for the bus for half an hour.', D: 'We are waiting for the bus for half an hour.' }, correctText: 'We have waited for the bus for half an hour.', explanation: "**Present Perfect** (*have waited*) for an action that started in the past and continues or has impact now. **'For'** (duration).", level: 'A2-B1' },
+            { id: 30, topic: 'BONUS!', question: "**BONUS!** TYPE THE PHRASE 'SUPER CHALLENGE' TO SKIP THE QUESTION AND MOVE FORWARD.", options: { A: 'SUPER CHALLENGE', B: 'SKIP NOW', C: 'NEXT CARD', D: 'FREE PASS' }, correctText: 'SUPER CHALLENGE', explanation: "**Congratulations!** This is a bonus card. You automatically move forward without needing to answer a grammar question.", level: 'A2-B1' }
+        ];
+
+        // --- Core Logic ---
+        
+        window.drawCard = () => {
+            if (remainingCardIds.length === 0) {
+                deckStatusEl.className = 'mt-8 p-4 bg-yellow-100 text-yellow-800 rounded-lg text-sm font-medium w-full text-center';
+                deckStatusEl.textContent = 'All 30 cards have been drawn! Click again to restart the deck.';
+                deckStack.onclick = resetDeck;
+                return;
+            }
+
+            // Pick a random remaining card ID
+            const randomIndex = Math.floor(Math.random() * remainingCardIds.length);
+            const cardId = remainingCardIds[randomIndex];
+            
+            // Find the card data (Card IDs are 1-indexed, Array index is 0-indexed)
+            currentCard = CARD_DECK.find(c => c.id === cardId);
+
+            // Display modal content
+            document.getElementById('cardId').textContent = currentCard.id;
+            document.getElementById('cardTopic').textContent = currentCard.topic;
+            document.getElementById('cardLevel').textContent = currentCard.level;
+            document.getElementById('cardQuestion').innerHTML = currentCard.question.replace(/(\*\*)/g, '<em>$1').replace(/(\*\*)/g, '$1</em>'); // Basic emphasis formatting
+            answerInput.value = '';
+            checkFeedbackEl.textContent = '';
+            deckStatusEl.textContent = 'A new card is waiting for your answer!';
+
+            const optionsContainer = document.getElementById('optionsContainer');
+            optionsContainer.innerHTML = '';
+            Object.entries(currentCard.options).forEach(([key, value]) => {
+                const optionEl = document.createElement('div');
+                optionEl.className = 'p-3 bg-gray-50 rounded-lg border border-gray-200';
+                // Change option key color to indigo-600
+                optionEl.innerHTML = `<span class="font-bold text-indigo-600">${key})</span> ${value}`;
+                optionsContainer.appendChild(optionEl);
+            });
+
+            questionModal.classList.remove('hidden');
+        }
+
+        window.checkAnswer = () => {
+            const submittedAnswer = answerInput.value.trim();
+            const correctText = currentCard.correctText.trim();
+            
+            // String normalization (lowercase, remove common punctuation for flexible matching)
+            const submittedNormalized = submittedAnswer.toLowerCase().replace(/[.,\/#!$%\^&\*;:{}=\-_`~()]/g,"").replace(/\s{2,}/g," ").trim();
+            const correctNormalized = correctText.toLowerCase().replace(/[.,\/#!$%\^&\*;:{}=\-_`~()]/g,"").replace(/\s{2,}/g," ").trim();
+
+            if (!submittedAnswer) {
+                checkFeedbackEl.textContent = "Please type the complete answer to submit.";
+                return;
+            }
+
+            let isCorrect = false;
+            
+            if (currentCard.id === 30) {
+                // Bonus card check
+                if (submittedNormalized === 'super challenge') {
+                    isCorrect = true;
+                    deckStatusEl.textContent = `⭐ **BONUS!** You skipped the question. Click the deck for the next card.`;
+                }
+            } else if (submittedNormalized === correctNormalized) {
+                isCorrect = true;
+            }
+            
+            if (isCorrect) {
+                // SUCCESS: Remove card from remaining list
+                const index = remainingCardIds.indexOf(currentCard.id);
+                if (index > -1) {
+                    remainingCardIds.splice(index, 1);
+                    usedCardIds.push(currentCard.id);
+                }
+                updateCardCount();
+                
+                // Show successful feedback in the status area
+                const msg = currentCard.id === 30
+                    ? `Correct! Card ${currentCard.id} archived.`
+                    : `🎉 CORRECT! ${currentCard.topic} mastered. Card ${currentCard.id} archived.`;
+                deckStatusEl.className = 'mt-8 p-4 bg-green-100 text-green-800 rounded-lg text-sm font-medium w-full text-center';
+                deckStatusEl.innerHTML = msg + '<br>Click the deck to draw the next card.';
+
+                closeQuestionModal();
+            } else {
+                // FAILURE: Show detailed explanation in the status area
+                deckStatusEl.className = 'mt-8 p-4 bg-red-100 text-red-700 rounded-lg text-sm font-medium w-full text-center';
+                deckStatusEl.innerHTML = `
+                    ❌ **INCORRECT.** The correct answer was: **${currentCard.correctText}**<br>
+                    **Rule:** ${currentCard.explanation}
+                    <br>Click the deck to try a new card!
+                `;
+                closeQuestionModal();
+            }
+        }
+
+        function updateCardCount() {
+            cardCountEl.textContent = remainingCardIds.length;
+        }
+
+        function resetDeck() {
+            remainingCardIds = Array.from({ length: 30 }, (_, i) => i + 1);
+            usedCardIds = [];
+            updateCardCount();
+            deckStack.onclick = drawCard;
+            deckStatusEl.className = 'mt-8 p-4 bg-indigo-100 text-indigo-800 rounded-lg text-sm font-medium w-full text-center';
+            deckStatusEl.textContent = 'Deck reset! Start drawing cards again.';
+        }
+
+        function closeQuestionModal() {
+            questionModal.classList.add('hidden');
+            currentCard = null;
+        }
+
+        // Initial setup
+        window.onload = updateCardCount;
+    </script>
+
+</body>
+</html>
